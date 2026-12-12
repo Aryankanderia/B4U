@@ -267,6 +267,8 @@ function executePendingAuthAction() {
   pendingAuthAction = null;
   if (!action) {
     if (isAdminUser()) showPage('dashboard');
+    else if (isOwnerUser()) showPage('ownerDashboard');
+    else if (isStudentUser()) showPage('seekerDashboard');
     else showPage('home');
     return;
   }
@@ -6134,6 +6136,14 @@ async function handleLogin(e, tabType = 'customer') {
   const password = pwdEl ? pwdEl.value : '';
 
   if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+
+  if (isAdminTab && email.toLowerCase() !== 'tomararyan86627@gmail.com') {
+    const msg = 'Administrator login is restricted to the authorized administrator account.';
+    if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+    showToast(msg, "🔒");
+    return;
+  }
+
   if (btn) btn.disabled = true;
 
   try {
@@ -6141,7 +6151,7 @@ async function handleLogin(e, tabType = 'customer') {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, expectedRole }),
     });
     const loginData = await loginRes.json().catch(() => ({}));
 
@@ -7404,6 +7414,14 @@ async function handleGoogleAuth(intendedRole, errBoxId, btnEl) {
       }
       return;
     }
+    try {
+      sessionStorage.setItem(
+        'b4u_oauth_pending',
+        JSON.stringify({ flow: 'google', intendedRole: normalizedRole, ts: Date.now() })
+      );
+    } catch {
+      // Ignore storage errors
+    }
     window.location.href = data.url;
   } catch {
     if (errEl) {
@@ -7419,12 +7437,30 @@ async function handleGoogleAuth(intendedRole, errBoxId, btnEl) {
 }
 
 async function restoreSession() {
+  let pendingOAuth = null;
+  try {
+    const rawPendingOAuth = sessionStorage.getItem('b4u_oauth_pending');
+    if (rawPendingOAuth) {
+      const parsedOAuth = JSON.parse(rawPendingOAuth);
+      if (parsedOAuth && Date.now() - Number(parsedOAuth.ts || 0) < 15 * 60 * 1000) {
+        pendingOAuth = parsedOAuth;
+      }
+      sessionStorage.removeItem('b4u_oauth_pending');
+    }
+  } catch {
+    pendingOAuth = null;
+  }
+
   const sp = new URLSearchParams(window.location.search || '');
-  const oauthFlow = sp.get('oauth_flow') || '';
-  const intendedRole = sp.get('intended_role') || 'student';
+  const rawHash = window.location.hash || '';
+  const hpPreview = rawHash.length > 1 ? new URLSearchParams(rawHash.slice(1)) : null;
+  const oauthFlow =
+    sp.get('oauth_flow') ||
+    pendingOAuth?.flow ||
+    (hpPreview?.get('provider_token') ? 'google' : '');
+  const intendedRole = sp.get('intended_role') || pendingOAuth?.intendedRole || 'student';
   const queryError = sp.get('error') || sp.get('error_code');
   const queryErrorDesc = sp.get('error_description');
-  const rawHash = window.location.hash || '';
 
   if (queryError && rawHash.length <= 1) {
     try {

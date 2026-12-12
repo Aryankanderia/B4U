@@ -4,6 +4,7 @@ const { supabase, supabaseService, isSupabaseConfigured, createRequestClient } =
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ALLOWED_SIGNUP_ROLES = ['student', 'owner'];
+const ALLOWED_ADMIN_EMAIL = 'tomararyan86627@gmail.com';
 const TRUSTED_DEVICE_COOKIE = 'b4u_td';
 const DEVICE_CHALLENGE_COOKIE = 'b4u_dc';
 const TRUSTED_DEVICE_MAX_AGE = 7 * 24 * 60 * 60;
@@ -302,6 +303,13 @@ async function login(req, res) {
     return res.status(400).json({ error: 'Password is required.' });
   }
 
+  const expectedRole = String(req.body?.expectedRole || '').trim().toLowerCase();
+  if (expectedRole === 'admin' && cleanEmail !== ALLOWED_ADMIN_EMAIL) {
+    return res.status(403).json({
+      error: 'Administrator login is restricted to the authorized administrator account.',
+    });
+  }
+
   try {
     const authClient = createRequestClient();
     const { data, error } = await authClient.auth.signInWithPassword({
@@ -345,6 +353,12 @@ async function login(req, res) {
     if (profileError || !profile) {
       return res.status(403).json({
         error: 'Authenticated account has no associated profile.',
+      });
+    }
+
+    if (profile.role === 'admin' && cleanEmail !== ALLOWED_ADMIN_EMAIL) {
+      return res.status(403).json({
+        error: 'Administrator login is restricted to the authorized administrator account.',
       });
     }
 
@@ -459,6 +473,7 @@ async function completeDeviceTrustOrChallenge(req, res, {
   return res.status(202).json({
     requiresDeviceVerification: true,
     email: cleanEmail,
+    role: profile.role,
     maskedEmail: maskEmail(cleanEmail),
     deviceLabel,
     otpIssuedAt: new Date(otpIssuedAtMs).toISOString(),
@@ -885,6 +900,15 @@ async function verifyDevice(req, res) {
       return res.status(403).json({ error: 'Authenticated account has no associated profile.' });
     }
 
+    if (
+      profile.role === 'admin' &&
+      String(verifiedUser.email || profile.email || '').trim().toLowerCase() !== ALLOWED_ADMIN_EMAIL
+    ) {
+      return res.status(403).json({
+        error: 'Administrator login is restricted to the authorized administrator account.',
+      });
+    }
+
     setAuthCookie(res, req, TRUSTED_DEVICE_COOKIE, newDeviceToken, TRUSTED_DEVICE_MAX_AGE);
     clearAuthCookie(res, req, DEVICE_CHALLENGE_COOKIE);
 
@@ -1132,6 +1156,15 @@ async function completeGoogleOAuth(req, res) {
 
     if (profileErr || !profile) {
       return res.status(403).json({ error: 'Authenticated account has no associated profile.' });
+    }
+
+    if (
+      profile.role === 'admin' &&
+      String(verifiedUser.email || profile.email || '').trim().toLowerCase() !== ALLOWED_ADMIN_EMAIL
+    ) {
+      return res.status(403).json({
+        error: 'Administrator login is restricted to the authorized administrator account.',
+      });
     }
 
     if (profile.role === 'admin') {

@@ -8,6 +8,8 @@ const TRUSTED_DEVICE_COOKIE = 'b4u_td';
 const DEVICE_CHALLENGE_COOKIE = 'b4u_dc';
 const TRUSTED_DEVICE_MAX_AGE = 7 * 24 * 60 * 60;
 const DEVICE_CHALLENGE_MAX_AGE = 15 * 60;
+const SUPABASE_OTP_EXP_SECONDS = Number(process.env.SUPABASE_OTP_EXP_SECONDS || 3600);
+const EFFECTIVE_OTP_TTL_SECONDS = Math.min(DEVICE_CHALLENGE_MAX_AGE, SUPABASE_OTP_EXP_SECONDS);
 
 function sha256Hex(value) {
   return crypto.createHash('sha256').update(String(value || '')).digest('hex');
@@ -451,11 +453,18 @@ async function completeDeviceTrustOrChallenge(req, res, {
     DEVICE_CHALLENGE_MAX_AGE
   );
 
+  const otpIssuedAtMs = Date.now();
+  const otpExpiresAt = new Date(otpIssuedAtMs + EFFECTIVE_OTP_TTL_SECONDS * 1000).toISOString();
+
   return res.status(202).json({
     requiresDeviceVerification: true,
     email: cleanEmail,
     maskedEmail: maskEmail(cleanEmail),
     deviceLabel,
+    otpIssuedAt: new Date(otpIssuedAtMs).toISOString(),
+    otpExpiresAt,
+    otpExpiresInSeconds: EFFECTIVE_OTP_TTL_SECONDS,
+    resendCooldownSeconds: 30,
     message: 'New device detected. Enter the 6-digit verification code sent to your email to trust this browser.',
   });
 }
@@ -813,7 +822,7 @@ async function verifyDevice(req, res) {
       }
       verifiedUser = userData.user;
       sessionAccessToken = otpAccessToken;
-    } else if (cleanEmail && EMAIL_REGEX.test(cleanEmail) && /^\d{6}$/.test(otpCode)) {
+    } else if (cleanEmail && EMAIL_REGEX.test(cleanEmail) && /^\d{6,8}$/.test(otpCode)) {
       const otpClient = createRequestClient();
       const { data: otpData, error: otpErr } = await otpClient.auth.verifyOtp({
         email: cleanEmail,
@@ -924,19 +933,39 @@ async function resendDeviceOtp(req, res) {
   const safeRedirect = resolveSafeRedirectUrl(req.body?.emailRedirectTo);
   try {
     const otpClient = createRequestClient();
-    await otpClient.auth.signInWithOtp({
+    const { error: otpErr } = await otpClient.auth.signInWithOtp({
       email: cleanEmail,
       options: {
         shouldCreateUser: false,
         emailRedirectTo: `${safeRedirect}#device_verify=1`,
       },
     });
+    if (otpErr) {
+      const otpMsg = String(otpErr.message || '').toLowerCase();
+      const isRateLimited = otpMsg.includes('rate limit') || otpErr.status === 429;
+      return res.status(isRateLimited ? 429 : 502).json({
+        error: isRateLimited
+          ? 'Email rate limit reached. Please wait a moment before requesting another verification code.'
+          : 'Unable to send a new verification code right now. Please try again shortly.',
+        code: 'OTP_DELIVERY_LIMITED',
+      });
+    }
   } catch {
-    // Swallow to avoid enumeration
+    return res.status(502).json({
+      error: 'Unable to send a new verification code right now. Please try again shortly.',
+      code: 'OTP_DELIVERY_LIMITED',
+    });
   }
 
+  const otpIssuedAtMs = Date.now();
+  const otpExpiresAt = new Date(otpIssuedAtMs + EFFECTIVE_OTP_TTL_SECONDS * 1000).toISOString();
+
   return res.status(200).json({
-    message: 'If your verification session is active, a new verification email has been sent.',
+    message: 'A new 6-digit verification code has been sent to your email.',
+    otpIssuedAt: new Date(otpIssuedAtMs).toISOString(),
+    otpExpiresAt,
+    otpExpiresInSeconds: EFFECTIVE_OTP_TTL_SECONDS,
+    resendCooldownSeconds: 30,
   });
 }
 

@@ -17,7 +17,65 @@ let pendingProfileEmail = null;
 let profileNoticeError = null;
 let pendingDeviceChallenge = null;
 let deviceResendTimerId = null;
+let deviceExpiryTimerId = null;
 let deviceResendCooldownUntil = 0;
+
+const PENDING_DEVICE_CHALLENGE_KEY = 'b4u_pending_device_challenge';
+
+function savePendingDeviceChallenge(challenge) {
+  pendingDeviceChallenge = challenge;
+  if (!challenge) {
+    try { sessionStorage.removeItem(PENDING_DEVICE_CHALLENGE_KEY); } catch {}
+    return;
+  }
+  const safeMeta = {
+    email: challenge.email || '',
+    expectedRole: challenge.expectedRole || 'student',
+    maskedEmail: challenge.maskedEmail || '',
+    deviceLabel: challenge.deviceLabel || 'This Browser',
+    otpExpiresAt: challenge.otpExpiresAt || '',
+    resendCooldownUntil: Number(challenge.resendCooldownUntil || 0),
+  };
+  try {
+    sessionStorage.setItem(PENDING_DEVICE_CHALLENGE_KEY, JSON.stringify(safeMeta));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function loadPendingDeviceChallenge() {
+  if (pendingDeviceChallenge) return pendingDeviceChallenge;
+  try {
+    const raw = sessionStorage.getItem(PENDING_DEVICE_CHALLENGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || !parsed.email || !parsed.otpExpiresAt) {
+      return null;
+    }
+    pendingDeviceChallenge = parsed;
+    return pendingDeviceChallenge;
+  } catch {
+    return null;
+  }
+}
+
+function clearPendingDeviceChallenge() {
+  if (deviceResendTimerId) {
+    clearInterval(deviceResendTimerId);
+    deviceResendTimerId = null;
+  }
+  if (deviceExpiryTimerId) {
+    clearInterval(deviceExpiryTimerId);
+    deviceExpiryTimerId = null;
+  }
+  deviceResendCooldownUntil = 0;
+  pendingDeviceChallenge = null;
+  try {
+    sessionStorage.removeItem(PENDING_DEVICE_CHALLENGE_KEY);
+  } catch {
+    // Ignore
+  }
+}
 let seekerEnquiriesCache = [];
 let ownerEnquiriesCache = [];
 let supportTicketsCache = [];
@@ -5937,6 +5995,9 @@ function loginPage() {
   </section>`;
   loadLoginPublicStats();
   syncGoogleOAuthVisibility();
+  if (loadPendingDeviceChallenge()) {
+    showDeviceVerificationView();
+  }
 }
 
 async function syncGoogleOAuthVisibility() {
@@ -6086,14 +6147,20 @@ async function handleLogin(e, tabType = 'customer') {
 
     if (loginRes.status === 202 && loginData.requiresDeviceVerification) {
       clearAuthSession();
-      pendingDeviceChallenge = {
-        email,
+      const cooldownSec = Number(loginData.resendCooldownSeconds || 30);
+      const otpExpiresAt =
+        loginData.otpExpiresAt ||
+        new Date(Date.now() + Number(loginData.otpExpiresInSeconds || 900) * 1000).toISOString();
+      savePendingDeviceChallenge({
+        email: loginData.email || email,
         expectedRole,
         maskedEmail: loginData.maskedEmail || email,
         deviceLabel: loginData.deviceLabel || 'This Browser',
-      };
+        otpExpiresAt,
+        resendCooldownUntil: Date.now() + cooldownSec * 1000,
+      });
       showDeviceVerificationView();
-      showToast(loginData.message || 'Check your email to verify this new device.', '🔐');
+      showToast(loginData.message || 'Check your email for the 6-digit verification code.', '🔐');
       return;
     }
 
@@ -6161,11 +6228,19 @@ async function handleLogin(e, tabType = 'customer') {
   }
 }
 
-function showDeviceVerificationView() {
-  const card = document.querySelector('.auth-card-modern');
-  if (!card || !pendingDeviceChallenge) return;
+function formatCountdownMMSS(remainingMs) {
+  const totalSec = Math.max(0, Math.ceil(remainingMs / 1000));
+  const mins = String(Math.floor(totalSec / 60)).padStart(2, '0');
+  const secs = String(totalSec % 60).padStart(2, '0');
+  return `${mins}:${secs}`;
+}
 
-  const { maskedEmail, deviceLabel } = pendingDeviceChallenge;
+function showDeviceVerificationView() {
+  const card = document.querySelector('.login-form-card');
+  const challenge = loadPendingDeviceChallenge();
+  if (!card || !challenge) return;
+
+  const { maskedEmail, deviceLabel } = challenge;
   card.innerHTML = `
     <div class="device-verify-card">
       <div class="device-verify-head">
@@ -6179,15 +6254,23 @@ function showDeviceVerificationView() {
       </div>
 
       <div class="profile-notice-banner pending" style="margin-top:0;">
-        Check your email on your laptop or phone and enter the 6-digit code below to complete login and trust this browser for 7 days.
+        Open the email on your laptop or phone and enter the 6-digit code below to trust this browser for 7 days.
+      </div>
+
+      <div id="deviceOtpCountdown" style="font-size:13px; font-weight:600; color:var(--accent); font-variant-numeric:tabular-nums;" aria-live="polite">
+        OTP expires in --:--
+      </div>
+
+      <div id="deviceOtpExpiredNote" style="display:none; background:var(--rose-bg); color:var(--rose); border:1px solid var(--rose); padding:10px 12px; border-radius:8px; font-size:13px; font-weight:500;">
+        This verification code has expired and is no longer valid. Please request a new code below.
       </div>
 
       <div id="deviceVerifyErrorBox" style="display:none; background:var(--rose-bg); color:var(--rose); border:1px solid var(--rose); padding:10px 12px; border-radius:8px; font-size:13px; font-weight:500;"></div>
 
       <form id="deviceOtpForm" onsubmit="handleDeviceOtpSubmit(event)" style="display:grid; gap:12px;">
         <div class="auth-field-group" style="margin:0;">
-          <label for="deviceOtpInput">6-Digit Verification Code</label>
-          <input type="text" id="deviceOtpInput" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code" placeholder="000000" style="text-align:center; font-size:20px; font-weight:700; letter-spacing:0.35em; padding:12px; width:100%; border:1px solid var(--border-subtle); border-radius:var(--radius-sm); background:var(--bg-main); color:var(--text-main);">
+          <label for="deviceOtpInput">Verification Code</label>
+          <input type="text" id="deviceOtpInput" inputmode="numeric" pattern="[0-9]{6,8}" maxlength="8" required autocomplete="one-time-code" placeholder="Enter 6-digit code" oninput="this.value=this.value.replace(/[^0-9]/g,'')" style="text-align:center; font-size:20px; font-weight:700; letter-spacing:0.35em; padding:12px; width:100%; border:1px solid var(--border-subtle); border-radius:var(--radius-sm); background:var(--bg-main); color:var(--text-main);">
         </div>
         <button type="submit" class="auth-submit-btn" id="deviceOtpSubmitBtn">
           <span>Verify &amp; Trust Browser</span>
@@ -6196,20 +6279,77 @@ function showDeviceVerificationView() {
       </form>
 
       <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:space-between; align-items:center;">
-        <button type="button" class="back-btn" id="deviceResendBtn" style="font-size:12.5px;" onclick="handleResendDeviceOtp('deviceResendBtn')">Resend in 30s</button>
-        <button type="button" class="back-btn" style="font-size:12.5px;" onclick="if(deviceResendTimerId){clearInterval(deviceResendTimerId);deviceResendTimerId=null;} pendingDeviceChallenge=null; loginPage();">Back to Login</button>
+        <button type="button" class="back-btn" id="deviceResendBtn" style="font-size:12.5px;" onclick="handleResendDeviceOtp('deviceResendBtn')">Resend Verification Code</button>
+        <button type="button" class="back-btn" style="font-size:12.5px;" onclick="clearPendingDeviceChallenge(); loginPage();">Back to Login</button>
       </div>
     </div>
   `;
-  startDeviceResendTimer(30);
+  startDeviceExpiryTimer();
+  startDeviceResendTimer();
 }
 
-function startDeviceResendTimer(seconds = 30) {
+function startDeviceExpiryTimer() {
+  if (deviceExpiryTimerId) {
+    clearInterval(deviceExpiryTimerId);
+    deviceExpiryTimerId = null;
+  }
+
+  const updateExpiry = () => {
+    const countdownEl = document.getElementById('deviceOtpCountdown');
+    const expiredNoteEl = document.getElementById('deviceOtpExpiredNote');
+    const otpInput = document.getElementById('deviceOtpInput');
+    const submitBtn = document.getElementById('deviceOtpSubmitBtn');
+    const challenge = loadPendingDeviceChallenge();
+
+    if (!countdownEl || !challenge) {
+      if (deviceExpiryTimerId) {
+        clearInterval(deviceExpiryTimerId);
+        deviceExpiryTimerId = null;
+      }
+      return;
+    }
+
+    const expiresMs = Date.parse(challenge.otpExpiresAt || '');
+    const remainingMs = Number.isFinite(expiresMs) ? expiresMs - Date.now() : 0;
+
+    if (remainingMs <= 0) {
+      countdownEl.textContent = 'OTP expired';
+      countdownEl.style.color = 'var(--rose)';
+      if (expiredNoteEl) expiredNoteEl.style.display = 'block';
+      if (otpInput) otpInput.disabled = true;
+      if (submitBtn) submitBtn.disabled = true;
+      if (deviceExpiryTimerId) {
+        clearInterval(deviceExpiryTimerId);
+        deviceExpiryTimerId = null;
+      }
+      return;
+    }
+
+    countdownEl.textContent = `OTP expires in ${formatCountdownMMSS(remainingMs)}`;
+    countdownEl.style.color = remainingMs <= 60000 ? 'var(--rose)' : 'var(--accent)';
+    if (expiredNoteEl) expiredNoteEl.style.display = 'none';
+    if (otpInput && otpInput.disabled) otpInput.disabled = false;
+    if (submitBtn && !submitBtn.dataset.submitting) submitBtn.disabled = false;
+  };
+
+  updateExpiry();
+  deviceExpiryTimerId = setInterval(updateExpiry, 1000);
+}
+
+function startDeviceResendTimer(seconds = null) {
   if (deviceResendTimerId) {
     clearInterval(deviceResendTimerId);
     deviceResendTimerId = null;
   }
-  deviceResendCooldownUntil = Date.now() + seconds * 1000;
+  const challenge = loadPendingDeviceChallenge();
+  if (typeof seconds === 'number' && seconds > 0) {
+    deviceResendCooldownUntil = Date.now() + seconds * 1000;
+    if (challenge) {
+      savePendingDeviceChallenge({ ...challenge, resendCooldownUntil: deviceResendCooldownUntil });
+    }
+  } else if (challenge && Number(challenge.resendCooldownUntil || 0) > 0) {
+    deviceResendCooldownUntil = Number(challenge.resendCooldownUntil);
+  }
 
   const updateBtn = () => {
     const btn = document.getElementById('deviceResendBtn');
@@ -6226,7 +6366,7 @@ function startDeviceResendTimer(seconds = 30) {
       btn.textContent = `Resend in ${remaining}s`;
     } else {
       btn.disabled = false;
-      btn.textContent = 'Resend Verification Email';
+      btn.textContent = 'Resend Verification Code';
       if (deviceResendTimerId) {
         clearInterval(deviceResendTimerId);
         deviceResendTimerId = null;
@@ -6240,7 +6380,8 @@ function startDeviceResendTimer(seconds = 30) {
 
 async function handleDeviceOtpSubmit(e) {
   e.preventDefault();
-  if (!pendingDeviceChallenge) {
+  const challenge = loadPendingDeviceChallenge();
+  if (!challenge) {
     loginPage();
     return;
   }
@@ -6250,8 +6391,26 @@ async function handleDeviceOtpSubmit(e) {
   const btn = document.getElementById('deviceOtpSubmitBtn');
   const otp_code = otpInput ? otpInput.value.trim() : '';
 
+  const expiresMs = Date.parse(challenge.otpExpiresAt || '');
+  if (!Number.isFinite(expiresMs) || expiresMs <= Date.now()) {
+    const msg = 'This verification code has expired. Please request a new verification code.';
+    if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+    showToast(msg, '⏳');
+    return;
+  }
+
+  if (!/^\d{6,8}$/.test(otp_code)) {
+    const msg = 'Please enter the 6-digit verification code from your email.';
+    if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+    return;
+  }
+
   if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
-  if (btn) btn.disabled = true;
+  if (btn) {
+    btn.disabled = true;
+    btn.dataset.submitting = '1';
+    btn.innerHTML = '<span>Verifying...</span>';
+  }
 
   try {
     const res = await fetch(`${API_BASE_URL}/auth/verify-device`, {
@@ -6259,7 +6418,7 @@ async function handleDeviceOtpSubmit(e) {
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        email: pendingDeviceChallenge.email,
+        email: challenge.email,
         otp_code,
       }),
     });
@@ -6271,14 +6430,14 @@ async function handleDeviceOtpSubmit(e) {
       return;
     }
 
-    if (data.user.role !== pendingDeviceChallenge.expectedRole) {
+    if (data.user.role !== challenge.expectedRole) {
       clearAuthSession();
       const msg = 'Unable to sign in with the selected account type.';
       if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
       return;
     }
 
-    pendingDeviceChallenge = null;
+    clearPendingDeviceChallenge();
     authToken = data.access_token;
     currentUser = data.user;
     localStorage.setItem('b4u_access_token', authToken);
@@ -6296,12 +6455,17 @@ async function handleDeviceOtpSubmit(e) {
   } catch {
     if (errEl) { errEl.textContent = 'Could not reach authentication server.'; errEl.style.display = 'block'; }
   } finally {
-    if (btn) btn.disabled = false;
+    if (btn) {
+      delete btn.dataset.submitting;
+      btn.disabled = false;
+      btn.innerHTML = '<span>Verify &amp; Trust Browser</span><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2.2" fill="none"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+    }
   }
 }
 
 async function handleResendDeviceOtp(btnId) {
-  if (!pendingDeviceChallenge) return;
+  const challenge = loadPendingDeviceChallenge();
+  if (!challenge) return;
   const now = Date.now();
   if (now < deviceResendCooldownUntil) {
     const secs = Math.ceil((deviceResendCooldownUntil - now) / 1000);
@@ -6309,6 +6473,8 @@ async function handleResendDeviceOtp(btnId) {
     return;
   }
   const btn = document.getElementById(btnId);
+  const errEl = document.getElementById('deviceVerifyErrorBox');
+  if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
   if (btn) btn.disabled = true;
 
   try {
@@ -6316,16 +6482,31 @@ async function handleResendDeviceOtp(btnId) {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: pendingDeviceChallenge.email }),
+      body: JSON.stringify({
+        email: challenge.email,
+        emailRedirectTo: window.location.origin + '/',
+      }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      showToast(data.error || 'Unable to resend verification email.', '❌');
+      const msg = data.error || 'Unable to resend verification code.';
+      if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+      showToast(msg, '❌');
       if (btn) btn.disabled = false;
       return;
     }
-    showToast(data.message || 'Verification email sent.', '✅');
-    startDeviceResendTimer(30);
+    const nextExpiresAt =
+      data.otpExpiresAt ||
+      new Date(Date.now() + Number(data.otpExpiresInSeconds || 900) * 1000).toISOString();
+    const cooldownSec = Number(data.resendCooldownSeconds || 30);
+    savePendingDeviceChallenge({
+      ...challenge,
+      otpExpiresAt: nextExpiresAt,
+      resendCooldownUntil: Date.now() + cooldownSec * 1000,
+    });
+    startDeviceExpiryTimer();
+    startDeviceResendTimer(cooldownSec);
+    showToast(data.message || 'A new verification code has been sent.', '✅');
   } catch {
     showToast('Could not reach authentication server.', '⚠️');
     if (btn) btn.disabled = false;
@@ -7318,18 +7499,18 @@ async function restoreSession() {
         const gData = await gRes.json().catch(() => ({}));
 
         if (gRes.status === 202 && gData.requiresDeviceVerification) {
-          pendingDeviceChallenge = {
-            challengeId: gData.challengeId || null,
+          const cooldownSec = Number(gData.resendCooldownSeconds || 30);
+          const otpExpiresAt =
+            gData.otpExpiresAt ||
+            new Date(Date.now() + Number(gData.otpExpiresInSeconds || 900) * 1000).toISOString();
+          savePendingDeviceChallenge({
             email: gData.email || '',
             expectedRole: gData.role || intendedRole,
             maskedEmail: gData.maskedEmail || 'your email',
             deviceLabel: gData.deviceLabel || 'This Browser',
-            message:
-              gData.message ||
-              'This browser is not yet trusted. Enter the 6-digit verification code sent to your email.',
-            role: gData.role || intendedRole,
-            resendCooldownUntil: gData.otpSent === false ? 0 : Date.now() + 30000,
-          };
+            otpExpiresAt,
+            resendCooldownUntil: Date.now() + cooldownSec * 1000,
+          });
           loginPage();
           showDeviceVerificationView();
           return;

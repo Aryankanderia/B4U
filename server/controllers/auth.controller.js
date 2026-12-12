@@ -453,9 +453,10 @@ async function completeDeviceTrustOrChallenge(req, res, {
 
   return res.status(202).json({
     requiresDeviceVerification: true,
+    email: cleanEmail,
     maskedEmail: maskEmail(cleanEmail),
     deviceLabel,
-    message: 'New device detected. Please click the verification link sent to your email to trust this browser.',
+    message: 'New device detected. Enter the 6-digit verification code sent to your email to trust this browser.',
   });
 }
 

@@ -6171,18 +6171,29 @@ function showDeviceVerificationView() {
       <div class="device-verify-head">
         <div class="device-verify-icon" aria-hidden="true">${b4uIcon('shield')}</div>
         <div>
-          <h3 style="margin:0; font-size:19px; font-weight:600; color:var(--text-main);">Check Your Inbox — Verify This Device</h3>
+          <h3 style="margin:0; font-size:19px; font-weight:600; color:var(--text-main);">Verify This Browser</h3>
           <p class="muted" style="font-size:13px; margin-top:4px;">
-            We sent a verification link to <strong>${escapeHtml(maskedEmail)}</strong> for <strong>${escapeHtml(deviceLabel)}</strong>.
+            We sent a 6-digit verification code to <strong>${escapeHtml(maskedEmail)}</strong> for <strong>${escapeHtml(deviceLabel)}</strong>.
           </p>
         </div>
       </div>
 
       <div class="profile-notice-banner pending" style="margin-top:0;">
-        Open the email in your inbox and click the verification link to complete login and trust this browser for 7 days.
+        Check your email on your laptop or phone and enter the 6-digit code below to complete login and trust this browser for 7 days.
       </div>
 
       <div id="deviceVerifyErrorBox" style="display:none; background:var(--rose-bg); color:var(--rose); border:1px solid var(--rose); padding:10px 12px; border-radius:8px; font-size:13px; font-weight:500;"></div>
+
+      <form id="deviceOtpForm" onsubmit="handleDeviceOtpSubmit(event)" style="display:grid; gap:12px;">
+        <div class="auth-field-group" style="margin:0;">
+          <label for="deviceOtpInput">6-Digit Verification Code</label>
+          <input type="text" id="deviceOtpInput" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code" placeholder="000000" style="text-align:center; font-size:20px; font-weight:700; letter-spacing:0.35em; padding:12px; width:100%; border:1px solid var(--border-subtle); border-radius:var(--radius-sm); background:var(--bg-main); color:var(--text-main);">
+        </div>
+        <button type="submit" class="auth-submit-btn" id="deviceOtpSubmitBtn">
+          <span>Verify &amp; Trust Browser</span>
+          <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2.2" fill="none"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        </button>
+      </form>
 
       <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:space-between; align-items:center;">
         <button type="button" class="back-btn" id="deviceResendBtn" style="font-size:12.5px;" onclick="handleResendDeviceOtp('deviceResendBtn')">Resend in 30s</button>
@@ -7310,9 +7321,12 @@ async function restoreSession() {
           pendingDeviceChallenge = {
             challengeId: gData.challengeId || null,
             email: gData.email || '',
+            expectedRole: gData.role || intendedRole,
+            maskedEmail: gData.maskedEmail || 'your email',
+            deviceLabel: gData.deviceLabel || 'This Browser',
             message:
               gData.message ||
-              'This browser is not yet trusted. Please verify via the link sent to your email.',
+              'This browser is not yet trusted. Enter the 6-digit verification code sent to your email.',
             role: gData.role || intendedRole,
             resendCooldownUntil: gData.otpSent === false ? 0 : Date.now() + 30000,
           };

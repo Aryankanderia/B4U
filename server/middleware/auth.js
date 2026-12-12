@@ -1,5 +1,7 @@
 const { supabase, isSupabaseConfigured, createRequestClient } = require('../config/supabase');
 
+const ALLOWED_ADMIN_EMAIL = 'tomararyan86627@gmail.com';
+
 /**
  * Extracts and verifies the Supabase Auth Bearer token, then loads the user's
  * authoritative role and profile from public.profiles.
@@ -76,6 +78,15 @@ async function requireAuth(req, res, next) {
       } catch {
         // Non-fatal if RPC is unavailable
       }
+    }
+
+    if (
+      resolvedProfile.role === 'admin' &&
+      verifiedAuthEmail !== ALLOWED_ADMIN_EMAIL
+    ) {
+      return res.status(403).json({
+        error: 'Administrator access is restricted to the authorized administrator account.',
+      });
     }
 
     req.user = {

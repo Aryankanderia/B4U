@@ -3,22 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="b4u-api-base" content="">
   <title>B4Umove — Before You Move | Modern Accommodation Discovery</title>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link rel="apple-touch-icon" href="favicon.svg">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261212j">
+  <link rel="apple-touch-icon" href="favicon.svg?v=20261212j">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261212p">
 </head>
 <body>
-  <!-- Dynamic Ambient Glow Blobs -->
-  <div class="ambient-glow glow-1"></div>
-  <div class="ambient-glow glow-2"></div>
-  <div class="ambient-glow glow-3"></div>
-  <!-- Interactive Cursor Spotlight Glow -->
-  <div class="cursor-glow" id="cursorGlow"></div>
-
   <!-- Splash Screen -->
   <div id="splash-screen">
     <div class="splash-content">
@@ -34,12 +28,6 @@
     </div>
   </div>
 
-  <!-- Background Floating Particles -->
-  <ul class="bg-particles" aria-hidden="true">
-    <li></li><li></li><li></li><li></li><li></li>
-    <li></li><li></li><li></li><li></li><li></li>
-  </ul>
-  
   <!-- Navigation Header -->
   <header class="navbar" id="mainNavbar">
     <div class="nav-container">
@@ -51,7 +39,7 @@
           </svg>
         </div>
         <div class="logo-text">B4U<span>move</span></div>
-        <span class="live-pill"><span class="live-dot"></span> 30+ Verified Stays</span>
+        <span class="live-pill" id="liveStaysPill"><span class="live-dot"></span> 0 Approved Stays</span>
       </div>
 
       <nav class="nav-links" id="desktopNav">
@@ -67,7 +55,10 @@
         <a href="javascript:void(0)" onclick="showPage('about')" id="navAbout">About</a>
         <a href="javascript:void(0)" onclick="showPage('contact')" id="navContact">Contact</a>
         <a href="javascript:void(0)" onclick="showPage('add')" id="navAdd" style="display:none;">+ Add Listing</a>
+        <a href="javascript:void(0)" onclick="showPage('seekerDashboard')" id="navSeekerDashboard" style="display:none;">My Dashboard</a>
+        <a href="javascript:void(0)" onclick="showPage('ownerDashboard')" id="navOwnerDashboard" style="display:none;">Owner Dashboard</a>
         <a href="javascript:void(0)" onclick="showPage('dashboard')" id="navDashboard" style="display:none;">Dashboard</a>
+        <a href="javascript:void(0)" onclick="showPage('developer')" id="navDeveloper" style="display:none;">Developer</a>
       </nav>
 
       <div class="nav-actions">
@@ -102,8 +93,16 @@
     <!-- Mobile Drawer Navigation -->
     <div class="mobile-drawer" id="mobileDrawer">
       <div class="mobile-drawer-header">
-        <div class="logo">B4U<span>move</span></div>
-        <button class="icon-btn" onclick="toggleMobileNav()"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2" fill="none"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+        <div class="logo" onclick="mobileNavTo('home')" role="button" tabindex="0">
+          <div class="logo-icon-wrap sm">
+            <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+              <polyline points="9 22 9 12 15 12 15 22"></polyline>
+            </svg>
+          </div>
+          <div class="logo-text">B4U<span>move</span></div>
+        </div>
+        <button class="icon-btn" onclick="toggleMobileNav()" aria-label="Close Navigation Menu"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2" fill="none"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
       </div>
       <div class="mobile-drawer-links">
         <a href="javascript:void(0)" onclick="mobileNavTo('home')">🏠 Home</a>
@@ -114,7 +113,10 @@
         <a href="javascript:void(0)" onclick="mobileNavTo('about')">ℹ️ About</a>
         <a href="javascript:void(0)" onclick="mobileNavTo('contact')" id="mobNavContact">📩 Contact</a>
         <a href="javascript:void(0)" onclick="mobileNavTo('add')" id="mobNavAdd" style="display:none;">➕ Add Listing</a>
+        <a href="javascript:void(0)" onclick="mobileNavTo('seekerDashboard')" id="mobNavSeekerDashboard" style="display:none;">🧭 My Dashboard</a>
+        <a href="javascript:void(0)" onclick="mobileNavTo('ownerDashboard')" id="mobNavOwnerDashboard" style="display:none;">🏢 Owner Dashboard</a>
         <a href="javascript:void(0)" onclick="mobileNavTo('dashboard')" id="mobNavDashboard" style="display:none;">📊 Dashboard</a>
+        <a href="javascript:void(0)" onclick="mobileNavTo('developer')" id="mobNavDeveloper" style="display:none;">🛠️ Developer Control Center</a>
         <a href="javascript:void(0)" onclick="mobileNavTo('login')" id="mobNavLogin">🔐 Login</a>
         <a href="javascript:void(0)" onclick="logout(); toggleMobileNav();" id="mobNavLogout" style="display:none;">🚪 Logout</a>
       </div>
@@ -191,7 +193,7 @@
 
   <!-- Floating Action Buttons -->
   <div class="fab-container">
-    <button class="fab ai-fab" onclick="toggleAiDrawer()" title="Ask B4Umove AI Assistant" id="aiFabBtn">
+    <button class="fab ai-fab" onclick="toggleAiDrawer()" title="Ask B4Umove AI Assistant" id="aiFabBtn" style="display:none;">
       <span class="ai-fab-icon">✨</span>
       <span class="ai-fab-badge">AI</span>
     </button>
@@ -204,47 +206,63 @@
     </button>
   </div>
 
-  <!-- B4Umove AI Copilot Drawer -->
+  <!-- B4U Accommodation Assistant Drawer -->
   <div id="aiDrawer" class="ai-drawer" aria-hidden="true">
     <div class="ai-drawer-header">
       <div class="ai-header-info">
-        <div class="ai-avatar-icon">✨</div>
+        <div class="ai-avatar-icon" aria-hidden="true">
+          <svg class="b4u-icon" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+        </div>
         <div>
-          <div class="ai-drawer-title">B4Umove AI Copilot <span class="ai-online-dot"></span></div>
-          <div class="ai-drawer-subtitle" id="aiModeSubtitle">Powered by Gemini AI / Student Matchmaker</div>
+          <div class="ai-drawer-title">B4U Accommodation Assistant</div>
+          <div class="ai-drawer-subtitle" id="aiModeSubtitle">Student housing, budget, visit &amp; moving advisor</div>
         </div>
       </div>
       <div class="ai-header-actions">
-        <button class="ai-icon-btn" onclick="openAiKeyModal()" title="Configure Gemini API Key">🔑</button>
-        <button class="ai-icon-btn" onclick="toggleAiDrawer()" title="Close Assistant">✕</button>
+        <button class="ai-icon-btn" type="button" onclick="resetAiChat()" title="Clear Conversation" aria-label="Clear Conversation">
+          <svg class="b4u-icon" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+        </button>
+        <button class="ai-icon-btn" type="button" onclick="toggleAiDrawer()" title="Close Assistant" aria-label="Close Assistant">
+          <svg class="b4u-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
       </div>
     </div>
 
-    <!-- Suggested Quick Prompts -->
-    <div class="ai-quick-prompts">
-      <button type="button" class="ai-prompt-chip" onclick="askAiPrompt('Best boys PG near KIET with 3 meals under 7000')">🏠 Boys PG near KIET &lt; ₹7k</button>
-      <button type="button" class="ai-prompt-chip" onclick="askAiPrompt('Safe girls PG near campus with biometric security')">🛡️ Safe Girls PG</button>
-      <button type="button" class="ai-prompt-chip" onclick="askAiPrompt('Modern 2 BHK flat in Noida Sector 62')">🏢 2 BHK Noida</button>
-      <button type="button" class="ai-prompt-chip" onclick="askAiPrompt('What are typical security deposit and curfew rules?')">📜 Deposit rules</button>
+    <div class="ai-quota-bar">
+      <span class="ai-quota-badge" id="aiQuotaBadge">10 / 10 requests left today</span>
+      <span class="ai-rate-hint">Max 3 / min</span>
     </div>
 
-    <!-- Messages Container -->
+    <div id="aiNoticeBanner" class="ai-notice-banner" style="display:none;" role="status"></div>
+
+    <!-- Messages Container & Friendly Empty State -->
     <div class="ai-messages-container" id="aiMessagesContainer">
-      <div class="ai-msg ai-msg-bot">
-        <div class="ai-msg-avatar">🤖</div>
-        <div class="ai-msg-bubble">
-          <p>Hey there! I am your <strong>B4Umove AI Copilot</strong>. 🎓</p>
-          <p>Ask me anything! For example: <em>"Find me a single room PG near KIET under ₹8,000"</em>, <em>"Suggest flats in Noida"</em>, or <em>"Explain security deposit norms"</em>.</p>
+      <div class="ai-empty-state" id="aiEmptyState">
+        <p class="ai-empty-title">Ask about B4U Move stays and student relocation</p>
+        <p class="ai-empty-desc">I can help you discover approved PGs, hostels, or flats, compare options, plan rent budgets, and prepare visit or moving checklists.</p>
+        <div class="ai-quick-prompts">
+          <button type="button" class="ai-prompt-chip" onclick="askAiPrompt('Find a PG under ₹8,000 in Ghaziabad.')">Find a PG under ₹8,000 in Ghaziabad</button>
+          <button type="button" class="ai-prompt-chip" onclick="askAiPrompt('Compare two available properties.')">Compare two available properties</button>
+          <button type="button" class="ai-prompt-chip" onclick="askAiPrompt('What should I check before booking a PG?')">What should I check before booking a PG?</button>
+          <button type="button" class="ai-prompt-chip" onclick="askAiPrompt('Help me plan my monthly accommodation budget.')">Help me plan my monthly accommodation budget</button>
+          <button type="button" class="ai-prompt-chip" onclick="askAiPrompt('PG vs shared flat: which is better?')">PG vs shared flat: which is better?</button>
+          <button type="button" class="ai-prompt-chip" onclick="askAiPrompt('What should I carry when moving into a PG?')">What should I carry when moving into a PG?</button>
         </div>
       </div>
     </div>
 
     <!-- Input Form -->
     <form class="ai-input-form" onsubmit="handleAiSubmit(event)">
-      <input type="text" id="aiUserInput" placeholder="Ask AI: Find stays, calculate rent, or house rules..." autocomplete="off">
-      <button type="submit" id="aiSendBtn" aria-label="Send to AI">
-        <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2.2" fill="none"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
-      </button>
+      <div class="ai-input-row">
+        <input type="text" id="aiUserInput" maxlength="500" oninput="updateAiCharCounter()" placeholder="Ask about PGs, rent budget, visits, or moving..." autocomplete="off">
+        <button type="submit" id="aiSendBtn" aria-label="Send message">
+          <svg class="b4u-icon" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+        </button>
+      </div>
+      <div class="ai-input-meta">
+        <span id="aiCharCount" class="ai-char-count">0 / 500</span>
+        <span class="ai-scope-note">Student accommodation &amp; B4U Move only</span>
+      </div>
     </form>
   </div>
 
@@ -261,6 +279,6 @@
   <!-- Legacy Popup Fallback -->
   <div id="popup" class="popup" role="status"></div>
 
-  <script src="script.js"></script>
+  <script src="script.js?v=20261212p"></script>
 </body>
 </html>

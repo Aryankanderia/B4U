@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy Policy — B4U Move</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261212p">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --accent: #0f766e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .wrap {
+      max-width: 820px;
+      margin: 40px auto;
+      padding: 0 20px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 36px 32px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+      font-family: 'Outfit', sans-serif;
+      font-weight: 800;
+      font-size: 20px;
+      margin-bottom: 20px;
+    }
+    .brand span { color: var(--accent); }
+    h1 {
+      font-family: 'Outfit', sans-serif;
+      font-size: 30px;
+      margin: 0 0 8px;
+    }
+    .updated {
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 28px;
+    }
+    h2 {
+      font-family: 'Outfit', sans-serif;
+      font-size: 19px;
+      margin: 26px 0 8px;
+    }
+    p, li { color: var(--muted); font-size: 15px; }
+    ul { padding-left: 20px; }
+    a { color: var(--accent); }
+    .footer-links {
+      margin-top: 28px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <article class="card">
+      <a href="/" class="brand">B4U<span>move</span></a>
+      <h1>Privacy Policy</h1>
+      <p class="updated">Last updated: December 12, 2026</p>
+
+      <p>
+        B4U Move ("we", "our", "us") helps students and property seekers discover, compare, and enquire about student accommodations, PGs, hostels, and shared flats. This Privacy Policy explains what information we collect, how we use it, and how we protect your account.
+      </p>
+
+      <h2>1. Information We Collect</h2>
+      <ul>
+        <li><strong>Account &amp; Profile Information:</strong> Full name, email address, phone number (optional), and account role (Property Seeker or Property Owner) provided during registration or profile updates.</li>
+        <li><strong>Google Sign-In Information:</strong> If you choose "Continue with Google", we receive your verified email address and basic profile name from Google OAuth via Supabase Authentication solely to authenticate your account.</li>
+        <li><strong>Property &amp; Enquiry Activity:</strong> Saved favorites, MoveFit preferences, property listings submitted by owners, visit requests, enquiries, and support messages.</li>
+        <li><strong>Security &amp; Trusted-Device Data:</strong> Hashed browser trust tokens and non-sensitive browser labels (e.g., browser and OS name) used to protect your account against unauthorized logins.</li>
+      </ul>
+
+      <h2>2. How We Use Your Information</h2>
+      <ul>
+        <li>Authenticate users, enforce email verification, and verify new devices via email confirmation links.</li>
+        <li>Connect Property Seekers with Property Owners for enquiries and scheduled property visits.</li>
+        <li>Allow Property Owners to manage their listings and Admin moderators to review listing compliance.</li>
+        <li>Respond to support requests submitted through the B4U Move support system.</li>
+      </ul>
+
+      <h2>3. Cookies &amp; Local Storage</h2>
+      <ul>
+        <li><strong>Trusted-Device Cookie (<code>b4u_td</code>):</strong> HttpOnly security cookie stored for 7 days after email verification so you do not need to re-verify the same browser on every login.</li>
+        <li><strong>Device Challenge Cookie (<code>b4u_dc</code>):</strong> Short-lived HttpOnly cookie used strictly during pending new-device email verification.</li>
+        <li><strong>Local Storage:</strong> Stores your active session token, UI theme preference, and local comparison selections.</li>
+      </ul>
+
+      <h2>4. Data Sharing &amp; Storage</h2>
+      <p>
+        We do not sell or rent your personal data to third parties. Authentication, database storage, and property images are hosted securely on Supabase with Row-Level Security (RLS) policies restricting access to authorized users. Transactional verification and password-reset emails are delivered via Brevo SMTP.
+      </p>
+
+      <h2>5. Your Rights &amp; Contact</h2>
+      <p>
+        You can update your profile details, revoke trusted devices, or manage your saved data from your dashboard. For privacy questions or account data requests, contact us at <a href="mailto:tomararyan86627@gmail.com">tomararyan86627@gmail.com</a>.
+      </p>
+
+      <div class="footer-links">
+        <a href="/">Back to B4U Move</a>
+        <a href="/terms.html">Terms of Service</a>
+      </div>
+    </article>
+  </main>
+</body>
+</html>

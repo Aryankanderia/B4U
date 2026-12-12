@@ -1,0 +1,15 @@
+# B4U Move — Netlify Static Frontend + Reverse Proxy Config
+# Update the /api/* target below with your deployed Express backend URL before deploying to Netlify.
+
+# [[redirects]]
+#   from = "/api/*"
+#   to = "https://YOUR-BACKEND-HOST.onrender.com/api/:splat"
+#   status = 200
+#   force = true
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
